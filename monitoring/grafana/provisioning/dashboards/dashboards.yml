@@ -1,0 +1,13 @@
+apiVersion: 1
+
+providers:
+  - name: mind-ai
+    orgId: 1
+    folder: Mind AI
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      # 宿主机 dashboards 目录会挂载到容器的这个路径
+      path: /var/lib/grafana/dashboards

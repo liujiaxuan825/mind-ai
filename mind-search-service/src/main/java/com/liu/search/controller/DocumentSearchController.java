@@ -1,16 +1,17 @@
 package com.liu.search.controller;
 
+import com.liu.common.common.Result;
+import com.liu.common.security.RequirePermission;
 import com.liu.search.Service.IDocumentSearchService;
 import com.liu.search.domain.DTO.DocSearchDTO;
 import com.liu.search.domain.DTO.GlobalSearchDTO;
-import com.liu.search.domain.VO.EsDocumentSearchVO;
-import com.liu.search.domain.VO.GlobalSearchResultVO;
-import com.liu.common.common.Result;
-import com.liu.common.common.page.PageResultVO;
+import com.liu.search.domain.VO.SearchPageVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.web.bind.annotation.*;
-import java.io.IOException;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/search")
@@ -21,34 +22,21 @@ public class DocumentSearchController {
     private final IDocumentSearchService documentSearchService;
 
     /**
-     * 全局搜索,知识库界面搜索全部文档
-     * @param dto
-     * @return
-     * @throws IOException
+     * 全局检索：检索当前用户全部文档，返回文档级结果 + 高亮片段
      */
+    @RequirePermission("search:global")
     @PostMapping("/global/data")
-    public Result<PageResultVO<GlobalSearchResultVO>> pageSearch(@RequestBody GlobalSearchDTO dto) throws IOException {
+    public Result<SearchPageVO> pageSearch(@RequestBody GlobalSearchDTO dto) {
         return documentSearchService.search(dto);
     }
 
     /**
-     * 单个知识库对文档搜索
-     * @param dto
-     * @return
+     * 指定知识库检索：只在该知识库内检索
      */
+    @RequirePermission("search:doc")
     @PostMapping("/document/data")
-    public Result<PageResultVO<EsDocumentSearchVO>> docSearch(@RequestBody DocSearchDTO dto){
+    public Result<SearchPageVO> docSearch(@RequestBody DocSearchDTO dto) {
         return documentSearchService.docSearch(dto);
     }
-
-//    /**
-//     * 单个文档的检索
-//     * @param dto
-//     * @return
-//     */
-//    @GetMapping("/single/{documentId}")
-//    public Result<EsDocumentSearchVO> singleSearch(@RequestBody SingleSearchDTO dto){
-//        return documentSearchService.singleSearch(dto);
-//    }
 
 }

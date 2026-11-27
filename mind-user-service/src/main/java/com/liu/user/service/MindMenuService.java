@@ -25,4 +25,9 @@ public interface MindMenuService {
      * @return 菜单树
      */
     List<MenuVO> listMenusByUserId(Long userId);
+
+    /**
+     * 查询全部启用菜单（扁平结构），供管理员给角色分配菜单时使用。
+     */
+    List<MenuVO> listAllMenus();
 }

@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckRole;
 import com.liu.user.common.RbacConstant;
 import com.liu.user.domain.dto.UserLoginDTO;
 import com.liu.user.domain.dto.UserRegisterDTO;
+import com.liu.user.domain.dto.UserAvatarDTO;
 import com.liu.user.domain.vo.UserLoginVO;
 import com.liu.user.domain.vo.UserVO;
 import com.liu.common.common.Result;
@@ -41,6 +42,11 @@ public class UserController {
     @GetMapping("/me")
     public Result<UserVO> getMe() {
         return mindUserService.getMe();
+    }
+
+    @PostMapping("/avatar")
+    public Result<Void> updateAvatar(@RequestBody @Valid UserAvatarDTO userAvatarDTO) {
+        return mindUserService.updateAvatar(userAvatarDTO);
     }
 
     @SaCheckRole(RbacConstant.ADMIN_ROLE_CODE)

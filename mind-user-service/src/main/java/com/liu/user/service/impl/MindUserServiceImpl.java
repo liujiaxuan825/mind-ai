@@ -8,6 +8,7 @@ import com.liu.common.common.constant.RedisConstant;
 import com.liu.common.common.domain.UserInfo;
 import com.liu.user.domain.dto.UserLoginDTO;
 import com.liu.user.domain.dto.UserRegisterDTO;
+import com.liu.user.domain.dto.UserAvatarDTO;
 import com.liu.user.domain.entity.Role;
 import com.liu.user.domain.entity.User;
 import com.liu.user.domain.vo.MenuVO;
@@ -16,12 +17,15 @@ import com.liu.user.domain.vo.UserVO;
 import com.liu.user.enumsPack.UserStatus;
 import com.liu.common.common.Result;
 import com.liu.common.exception.BusinessException;
+import com.liu.common.security.RbacCacheService;
 import com.liu.user.common.RbacConstant;
 import com.liu.user.service.MindMenuService;
 import com.liu.user.service.MindUserService;
+import com.liu.user.mapper.MindPermissionMapper;
 import com.liu.user.mapper.MindRoleMapper;
 import com.liu.user.mapper.MindUserMapper;
 import com.liu.user.mapper.MindUserRoleMapper;
+import com.liu.user.domain.entity.Permission;
 import com.liu.user.domain.entity.UserRole;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,11 +35,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.DigestUtils;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
-* @author liujiaxuan
+* @author mind-ai
 * @description 针对表【mind_user】的数据库操作Service实现
 * @createDate 2025-11-17 12:51:41
 */
@@ -47,6 +54,8 @@ public class MindUserServiceImpl extends ServiceImpl<MindUserMapper, User> imple
     private final MindRoleMapper mindRoleMapper;
     private final MindMenuService mindMenuService;
     private final MindUserRoleMapper mindUserRoleMapper;
+    private final MindPermissionMapper mindPermissionMapper;
+    private final RbacCacheService rbacCacheService;
 
     @Override
     @SentinelResource(value = "user:login", blockHandler = "loginBlock")
@@ -104,6 +113,22 @@ public class MindUserServiceImpl extends ServiceImpl<MindUserMapper, User> imple
                 menus == null ? 0 : menus.size());
 
         StpUtil.getSession().set(RedisConstant.userInfoKey, new UserInfo(user.getId(), user.getUsername()));
+        // 网关会从会话里取 username 写进请求头，这里补一份明文，避免网关反序列化 UserInfo
+        StpUtil.getSession().set("username", user.getUsername());
+
+        // ============== RBAC 缓存 ==============
+        // 角色/权限集合落到 Redis，下游模块（file/search/upload）直接用缓存做接口级鉴权，不再直连 RBAC 表
+        Set<String> roleCodes = userInfo.getRoleCodes() == null
+                ? new LinkedHashSet<>()
+                : new LinkedHashSet<>(userInfo.getRoleCodes());
+        List<String> permCodes = mindPermissionMapper.selectEnabledByUserId(user.getId()).stream()
+                .map(Permission::getPermCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        rbacCacheService.cacheUserRbac(user.getId(), roleCodes, permCodes);
+        log.info("[登录-RBAC缓存] 用户 {}({}) roles={} perms={}",
+                user.getUsername(), user.getId(), roleCodes, permCodes);
+
         return Result.success(userLoginVO);
     }
 
@@ -170,6 +195,38 @@ public class MindUserServiceImpl extends ServiceImpl<MindUserMapper, User> imple
             throw new BusinessException("用户不存在或已被删除，请重新登录");
         }
         return Result.success(toUserVO(user));
+    }
+
+    @Override
+    public Result<Void> updateAvatar(UserAvatarDTO userAvatarDTO) {
+        if (userAvatarDTO == null || userAvatarDTO.getAvatarUrl() == null
+                || userAvatarDTO.getAvatarUrl().isBlank()) {
+            throw new BusinessException("头像地址不能为空");
+        }
+        String avatarUrl = userAvatarDTO.getAvatarUrl().trim();
+        if (!avatarUrl.startsWith("https://") && !avatarUrl.startsWith("http://")) {
+            throw new BusinessException("头像地址格式不正确");
+        }
+
+        Object raw = StpUtil.getSession().get(RedisConstant.userInfoKey);
+        if (!(raw instanceof UserInfo userInfo) || userInfo.getId() == null) {
+            throw new BusinessException("登录状态已失效，请重新登录");
+        }
+        Long userId = userInfo.getId();
+        if (getById(userId) == null) {
+            throw new BusinessException("用户不存在或已被删除，请重新登录");
+        }
+
+        boolean updated = lambdaUpdate()
+                .eq(User::getId, userId)
+                .set(User::getAvatar, avatarUrl)
+                .set(User::getUpdateTime, LocalDateTime.now())
+                .update();
+        if (!updated) {
+            throw new BusinessException("头像保存失败，请稍后重试");
+        }
+        log.info("[avatar] 用户 {} 更新头像成功", userId);
+        return Result.success();
     }
 
     @Override

@@ -1,0 +1,66 @@
+server:
+  port: 8083
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: mind-upload-service
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+        group: DEFAULT_GROUP
+  rabbitmq:
+    host: 127.0.0.1
+    port: 5672
+    username: guest
+    password: guest
+    virtual-host: /
+    listener:
+      simple:
+        retry:
+          enabled: false
+        acknowledge-mode: manual
+
+aliyun:
+  oss:
+    endpoint: oss-cn-beijing.aliyuncs.com
+    access-key-id: ${ALIYUN_OSS_ACCESS_KEY_ID}
+    access-key-secret: ${ALIYUN_OSS_ACCESS_KEY_SECRET}
+    bucket-name: ${ALIYUN_OSS_BUCKET:mind-ai}
+    local-mode: false
+    local-dir: ${ALIYUN_OSS_LOCAL_DIR:./.file-storage}
+    url-prefix: ${ALIYUN_OSS_URL_PREFIX}
+
+thread:
+  pool:
+    bloom:
+      core-size: 5
+      max-size: 10
+      queue-size: 1000
+      keep-alive-seconds: 60
+      thread-name-prefix: bloom-
+      businessAwaitTerminationSeconds: 300
+
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  is-read-header: true
+  is-read-cookie: false
+  jwt-secret-key: ${JWT_SECRET}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+

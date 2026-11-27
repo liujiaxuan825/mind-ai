@@ -26,4 +26,7 @@ public class RedisConstant {
     public static final long DOCUMENT_ID_TTL = 30*60;
     public static final long CACHE_NULL_TTL = 2*60;
     public static final long DOCUMENT_CACHE_DISABLE_TTL = 5;
+
+
+    public static final String userInfoKey = "userInfo";
 }

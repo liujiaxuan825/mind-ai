@@ -15,7 +15,7 @@ import java.util.List;
  *  服务类
  * </p>
  *
- * @author liujiaxuan
+ * @author mind-ai
  * @since 2025-11-18
  */
 public interface IMindKnowledgeService extends IService<Knowledge> {

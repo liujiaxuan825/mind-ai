@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.liu.common.common.Result;
 import com.liu.common.exception.BusinessException;
+import com.liu.common.security.RbacCacheService;
 import com.liu.user.domain.dto.RoleDTO;
 import com.liu.user.domain.entity.Role;
 import com.liu.user.domain.entity.RoleMenu;
@@ -32,6 +33,7 @@ public class MindRoleServiceImpl extends ServiceImpl<MindRoleMapper, Role> imple
     private final MindUserRoleMapper mindUserRoleMapper;
     private final MindRolePermissionMapper mindRolePermissionMapper;
     private final MindRoleMenuMapper mindRoleMenuMapper;
+    private final RbacCacheService rbacCacheService;
 
     @Override
     public Result<Void> add(RoleDTO roleDTO) {
@@ -82,6 +84,9 @@ public class MindRoleServiceImpl extends ServiceImpl<MindRoleMapper, Role> imple
         }
         role.setUpdateTime(LocalDateTime.now());
         updateById(role);
+
+        // 角色信息（含启用状态、编码）变更后，该角色下所有用户的缓存都要失效
+        rbacCacheService.evictUsers(mindUserRoleMapper.selectUserIdsByRoleId(role.getId()));
         return Result.success();
     }
 
@@ -94,11 +99,14 @@ public class MindRoleServiceImpl extends ServiceImpl<MindRoleMapper, Role> imple
         if (getById(id) == null) {
             throw new BusinessException("角色不存在");
         }
+        // 先取出受影响的用户，删完再失效他们的 RBAC 缓存
+        List<Long> affectedUsers = mindUserRoleMapper.selectUserIdsByRoleId(id);
         mindUserRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getRoleId, id));
         mindRolePermissionMapper.delete(new LambdaQueryWrapper<RolePermission>().eq(RolePermission::getRoleId, id));
         // BUG 3 修复：删除角色时同步清理 mind_role_menu 关联表，避免脏数据残留
         mindRoleMenuMapper.delete(new LambdaQueryWrapper<RoleMenu>().eq(RoleMenu::getRoleId, id));
         removeById(id);
+        rbacCacheService.evictUsers(affectedUsers);
         return Result.success();
     }
 

@@ -5,8 +5,8 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.github.benmanes.caffeine.cache.Cache;
+import com.liu.common.security.AuthContext;
 import com.liu.common.exception.BusinessException;
-import com.liu.common.untils.UserContext;
 import com.liu.file.Service.IKnowledgeCacheService;
 import com.liu.file.domain.Entity.Knowledge;
 import com.liu.file.domain.VO.KnowledgeVO;
@@ -14,7 +14,7 @@ import com.liu.file.mapper.MindKnowledgeMapper;
 import com.liu.file.Bloom.KnowledgeBloomFilterManager;
 import com.liu.common.aop.CacheMonitor;
 import com.liu.common.common.constant.RedisConstant;
-import com.liu.common.config.redisConfig.StringRedisTemplateConfig;
+import com.liu.common.config.redis.StringRedisTemplateConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
@@ -47,7 +47,7 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
     @Override
     @CacheMonitor(cacheName = "knowledge")
     public KnowledgeVO getKnowledgeById(Long id) {
-        Long userId = UserContext.getUserId();
+        Long userId = AuthContext.getUserId();
         String key = RedisConstant.KNOWLEDGE_ID + userId + "_" + id;
 
 
@@ -59,7 +59,7 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
         }
 
         //2.查询本地缓存的数据
-        KnowledgeVO localVo = knowledgeVOLocalCache.getIfPresent(id.toString());
+        KnowledgeVO localVo = knowledgeVOLocalCache.getIfPresent(userId + "_" + id);
         if(localVo!=null){
             log.info("命中本地缓存，直接返回");
             return localVo;
@@ -73,7 +73,7 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
             KnowledgeVO knowledgeVO = redisCacheUtils.get(key, KnowledgeVO.class);
             if(knowledgeVO != null){
                 log.info("命中redis缓存,返回数据");
-                knowledgeVOLocalCache.put(id.toString(), knowledgeVO);
+                knowledgeVOLocalCache.put(userId + "_" + id, knowledgeVO);
                 return knowledgeVO;
             }
 
@@ -88,7 +88,7 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
                 vo = redisCacheUtils.get(key,KnowledgeVO.class);
                 if(vo!=null){
                     log.info("其他线程完成写回，redis命中知识库缓存，并写回本地缓存，知识库ID：{}", id);
-                    knowledgeVOLocalCache.put(id.toString(),vo);
+                    knowledgeVOLocalCache.put(userId + "_" + id,vo);
                     return vo;
                 }
                 throw new BusinessException("系统繁忙，请稍后重试");
@@ -98,11 +98,11 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
             vo = redisCacheUtils.get(key,KnowledgeVO.class);
             if (vo != null) {
                 log.info("双重检查命中Redis缓存，知识库ID：{}", id);
-                knowledgeVOLocalCache.put(id.toString(), vo);
+                knowledgeVOLocalCache.put(userId + "_" + id, vo);
                 return vo;
             }
 
-            Knowledge know = getById(id);
+            Knowledge know = getOwnedKnowledge(id, userId);
 
             //如果不存在缓存空值，返回null;
             if(know == null){
@@ -111,7 +111,7 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
             }
 
             KnowledgeVO resultVo = BeanUtil.copyProperties(know, KnowledgeVO.class);
-            knowledgeVOLocalCache.put(id.toString(), resultVo);
+            knowledgeVOLocalCache.put(userId + "_" + id, resultVo);
             redisCacheUtils.setWithRandomExpire(key,resultVo,RedisConstant.KNOWLEDGE_ID_TTL);
             return resultVo;
 
@@ -120,7 +120,7 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
             throw e;
         } catch (Exception e) {
             log.error("redis缓存查询失败",e);
-            return BeanUtil.copyProperties(getById(id),KnowledgeVO.class);
+            return BeanUtil.copyProperties(getOwnedKnowledge(id, userId),KnowledgeVO.class);
         }finally {
             if (locked && lock.isHeldByCurrentThread()) {
                 lock.unlock();
@@ -134,11 +134,11 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
      */
     @Override
     public void updateKnowledge(Knowledge knowledge) {
-        Long userId = UserContext.getUserId();
+        Long userId = AuthContext.getUserId();
         String key = RedisConstant.KNOWLEDGE_ID + userId + "_" + knowledge.getId();
         try {
             redisCacheUtils.delete(key);
-            knowledgeVOLocalCache.invalidate(knowledge.getId().toString());
+            knowledgeVOLocalCache.invalidate(userId + "_" + knowledge.getId());
         } catch (Exception e) {
             log.error("缓存失败,{}",e);
         }
@@ -150,7 +150,7 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
      */
     @Override
     public void deleteKnowledge(Long id) {
-        Long userId = UserContext.getUserId();
+        Long userId = AuthContext.getUserId();
         String key = RedisConstant.KNOWLEDGE_ID + userId + "_" + id;
         try {
             redisCacheUtils.delete(key);
@@ -183,7 +183,7 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
     @Override
     @CacheMonitor(cacheName = "knowledge")
     public Long knowledgeCountNum() {
-        Long userId = UserContext.getUserId();
+        Long userId = AuthContext.getUserId();
         String key = RedisConstant.KNOWLEDGE_COUNT_NUM + userId;
         try {
             Long num = redisCacheUtils.get(key, Long.class);
@@ -203,7 +203,7 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
 
     @Override
     public void deleteKnowledgeCountNum() {
-        Long userId = UserContext.getUserId();
+        Long userId = AuthContext.getUserId();
         String key = RedisConstant.KNOWLEDGE_COUNT_NUM + userId;
         try {
             redisCacheUtils.delete(key);
@@ -213,4 +213,16 @@ public class KnowledgeCacheServiceImpl extends ServiceImpl<MindKnowledgeMapper, 
     }
 
 
+
+    /**
+     * 只查当前用户自己的知识库，避免按 id 越权读取他人数据
+     */
+    private Knowledge getOwnedKnowledge(Long id, Long userId) {
+        if (id == null || userId == null) {
+            return null;
+        }
+        return getOne(new LambdaQueryWrapper<Knowledge>()
+                .eq(Knowledge::getId, id)
+                .eq(Knowledge::getUserId, userId));
+    }
 }

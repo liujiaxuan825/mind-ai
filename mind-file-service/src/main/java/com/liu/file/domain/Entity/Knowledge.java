@@ -14,7 +14,7 @@ import lombok.experimental.Accessors;
  * 
  * </p>
  *
- * @author liujiaxuan
+ * @author mind-ai
  * @since 2025-11-18
  */
 @Data

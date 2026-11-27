@@ -11,7 +11,7 @@ import org.apache.ibatis.annotations.Select;
  *  Mapper 接口
  * </p>
  *
- * @author liujiaxuan
+ * @author mind-ai
  * @since 2025-11-19
  */
 @Mapper

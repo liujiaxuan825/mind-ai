@@ -86,8 +86,11 @@ public class UploadServiceImpl implements IUploadService {
     }
 
     private String generateObjectKey(String fileMd5, String fileName) {
-        //TODO
-        return null;
+        if (fileMd5 == null || fileMd5.isBlank()) {
+            throw new BusinessException("文件md5不能为空");
+        }
+        String safeName = fileName == null || fileName.isBlank() ? "unknown" : fileName;
+        return "uploads/" + fileMd5 + "/" + safeName;
     }
 
     @Override

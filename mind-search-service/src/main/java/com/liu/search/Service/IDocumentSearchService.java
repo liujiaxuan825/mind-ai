@@ -1,19 +1,20 @@
 package com.liu.search.Service;
 
+import com.liu.common.common.Result;
 import com.liu.search.domain.DTO.DocSearchDTO;
 import com.liu.search.domain.DTO.GlobalSearchDTO;
-import com.liu.search.domain.VO.EsDocumentSearchVO;
-import com.liu.search.domain.VO.GlobalSearchResultVO;
-import com.liu.common.common.Result;
-import com.liu.common.common.page.PageRequestDTO;
-import com.liu.common.common.page.PageResultVO;
+import com.liu.search.domain.VO.SearchPageVO;
 
 public interface IDocumentSearchService {
 
-    Result<PageResultVO<GlobalSearchResultVO>> search(GlobalSearchDTO dto);
+    /**
+     * 全局检索：当前用户名下全部知识库的文档
+     */
+    Result<SearchPageVO> search(GlobalSearchDTO dto);
 
-    Result<PageResultVO<EsDocumentSearchVO>> docSearch(DocSearchDTO dto);
-
-//    Result<EsDocumentSearchVO> singleSearch(SingleSearchDTO dto);
+    /**
+     * 指定知识库检索
+     */
+    Result<SearchPageVO> docSearch(DocSearchDTO dto);
 
 }

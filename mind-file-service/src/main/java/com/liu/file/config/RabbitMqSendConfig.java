@@ -227,10 +227,56 @@ public class RabbitMqSendConfig {
                 .with(MqConstant.ROUT_KEY_DOCUMENT_OSS_DELETE_DLX);
     }
 
+    // ====================== Python 解析任务（Java 生产，Python 消费） ======================
+    @Bean
+    public TopicExchange documentParsePyExchange() {
+        return ExchangeBuilder.topicExchange(MqConstant.EXCHANGE_DOCUMENT_PARSE_PY)
+                .durable(true)
+                .build();
+    }
+
+    @Bean
+    public Queue documentParsePyQueue() {
+        return QueueBuilder.durable(MqConstant.QUEUE_DOCUMENT_PARSE_PY)
+                .deadLetterExchange(MqConstant.EXCHANGE_DOCUMENT_PARSE_PY_DLX)
+                .deadLetterRoutingKey(MqConstant.ROUT_KEY_DOCUMENT_PARSE_PY_DLX)
+                .build();
+    }
+
+    @Bean
+    public Binding documentParsePyBinding() {
+        return BindingBuilder.bind(documentParsePyQueue())
+                .to(documentParsePyExchange())
+                .with(MqConstant.ROUT_KEY_DOCUMENT_PARSE_PY);
+    }
+
+    @Bean
+    public TopicExchange documentParsePyDlxExchange() {
+        return ExchangeBuilder.topicExchange(MqConstant.EXCHANGE_DOCUMENT_PARSE_PY_DLX)
+                .durable(true)
+                .build();
+    }
+
+    @Bean
+    public Queue documentParsePyDlxQueue() {
+        return QueueBuilder.durable(MqConstant.QUEUE_DOCUMENT_PARSE_PY_DLX).build();
+    }
+
+    @Bean
+    public Binding documentParsePyDlxBinding() {
+        return BindingBuilder.bind(documentParsePyDlxQueue())
+                .to(documentParsePyDlxExchange())
+                .with(MqConstant.ROUT_KEY_DOCUMENT_PARSE_PY_DLX);
+    }
+
     @Bean
     public MessageConverter messageConverter(ObjectMapper objectMapper) {
         Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter(objectMapper);
-        converter.setClassMapper(new DefaultClassMapper());
+        DefaultClassMapper classMapper = new DefaultClassMapper();
+        // 默认只信任 java.util / java.lang，导致消费者反序列化 com.liu.file.domain.Entity.Document 时直接失败
+        // （Failed to convert message / not in the trusted packages），解析链路整条中断
+        classMapper.setTrustedPackages("*");
+        converter.setClassMapper(classMapper);
         return converter;
     }
 

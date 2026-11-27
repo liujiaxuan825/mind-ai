@@ -1,9 +1,10 @@
 package com.liu.user.controller;
 
+import cn.dev33.satoken.annotation.SaCheckRole;
 import com.liu.common.common.Result;
+import com.liu.user.common.RbacConstant;
 import com.liu.user.domain.vo.MenuVO;
-import com.liu.user.service.MindMenuService;
-import lombok.RequiredArgsConstructor;
+import com.liu.user.service.MindMenuService;import lombok.RequiredArgsConstructor;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,5 +32,14 @@ public class MenuController {
     @GetMapping("/mine")
     public Result<List<MenuVO>> getMyMenus() {
         return mindMenuService.listCurrentUserMenus();
+    }
+
+    /**
+     * 全部启用菜单（扁平结构），管理员给角色分配菜单时使用。
+     */
+    @SaCheckRole(RbacConstant.ADMIN_ROLE_CODE)
+    @GetMapping("/list")
+    public Result<List<MenuVO>> listAllMenus() {
+        return Result.success(mindMenuService.listAllMenus());
     }
 }

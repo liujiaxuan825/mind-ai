@@ -1,3 +1,26 @@
+# Build output
+target/
+**/target/
+dist/
+node_modules/
+
+# Local runtime data
+.file-storage/
+backup/
+logs/
+*.log
+
+# Environment / secrets (never commit)
+.env
+.env.*
+!.env.example
+!.env.**.example
+*.local.yml
+application-local.yml
+*.pem
+*.key
+id_rsa*
+
 # Compiled class file
 *.class
 
@@ -22,6 +45,11 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Grafana local runtime data
+monitoring/grafana/data/
+monitoring/grafana/logs/
+monitoring/grafana/plugins/
 
 # IntelliJ IDEA
 .idea/

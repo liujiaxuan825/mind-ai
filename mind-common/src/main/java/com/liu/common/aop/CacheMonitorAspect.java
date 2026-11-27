@@ -29,6 +29,7 @@ public class CacheMonitorAspect {
     private static class CacheMetrics {
         Counter hitCounter;
         Counter missCounter;
+        Counter nullCounter;
         Counter exceptionCounter;
         Counter totalCounter;
         Timer timer;
@@ -41,6 +42,10 @@ public class CacheMonitorAspect {
             this.missCounter = Counter.builder("cache_miss_total")
                     .tag("cache_name", cacheName)
                     .description("缓存未命中次数")
+                    .register(registry);
+            this.nullCounter = Counter.builder("cache_null_total")
+                    .tag("cache_name", cacheName)
+                    .description("缓存空值命中次数")
                     .register(registry);
             this.exceptionCounter = Counter.builder("cache_exception_total")
                     .tag("cache_name", cacheName)
@@ -86,12 +91,16 @@ public class CacheMonitorAspect {
 
             Boolean isHit = CacheContextHolder.getCacheHit();
             Boolean isExp = CacheContextHolder.getCacheException();
+            Boolean isNull = CacheContextHolder.getCacheNull();
 
             metrics.totalCounter.increment();
             if (Boolean.TRUE.equals(isHit)) {
                 metrics.hitCounter.increment();
             } else {
                 metrics.missCounter.increment();
+            }
+            if (Boolean.TRUE.equals(isNull)) {
+                metrics.nullCounter.increment();
             }
             if (Boolean.TRUE.equals(isExp)) {
                 metrics.exceptionCounter.increment();

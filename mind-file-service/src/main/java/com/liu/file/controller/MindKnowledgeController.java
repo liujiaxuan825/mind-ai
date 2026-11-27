@@ -10,6 +10,7 @@ import com.liu.file.domain.DTO.KnowledgeDTO;
 import com.liu.file.domain.Entity.Knowledge;
 import com.liu.file.domain.VO.KnowledgeVO;
 import com.liu.common.common.Result;
+import com.liu.common.security.RequirePermission;
 import com.liu.common.common.page.PageRequestDTO;
 import com.liu.common.common.page.PageResultVO;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +25,7 @@ import java.util.stream.Collectors;
  *  前端控制器
  * </p>
  *
- * @author liujiaxuan
+ * @author mind-ai
  * @since 2025-11-18
  */
 @RestController
@@ -37,29 +38,34 @@ public class MindKnowledgeController {
     
     private final IKnowledgeCacheService knowledgeCacheService;
 
+    @RequirePermission("knowledge:add")
     @PostMapping("/add")
     public Result<Void> createKnowledge(@RequestBody KnowledgeDTO knowledgeDTO){
         mindKnowledgeService.addKnowledge(knowledgeDTO);
         return Result.success();
     }
 
+    @RequirePermission("knowledge:view")
     @PostMapping("/page")
     public Result<PageResultVO<KnowledgeVO>> pageKnowledge(@RequestBody PageRequestDTO pageDTO){
         return mindKnowledgeService.pageSelect(pageDTO);
     }
 
+    @RequirePermission("knowledge:delete")
     @DeleteMapping("/kbId")
     public Result<Void> deleteKnowledge(@RequestBody List<Long> kbId){
         mindKnowledgeService.deleteKnowledge(kbId);
         return Result.success();
     }
 
+    @RequirePermission("knowledge:update")
     @PostMapping("/update")
     public Result<Void> updateKnowledge(@RequestBody KnowledgeDTO knowledgeDTO){
         mindKnowledgeService.updateKnowledge(knowledgeDTO);
         return Result.success();
     }
 
+    @RequirePermission("knowledge:view")
     @GetMapping("/count")
     public Result<Long> countKnowledgeNum(){
         return mindKnowledgeService.countKnowledgeNum();

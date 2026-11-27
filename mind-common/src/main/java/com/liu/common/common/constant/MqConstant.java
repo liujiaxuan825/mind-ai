@@ -45,6 +45,16 @@ public class MqConstant {
     public static final String ROUT_KEY_DOCUMENT_ES_DELETE_DLX = "key.doc.es.delete.dlx";
     public static final String ROUT_KEY_DOCUMENT_MILVUS_DELETE_DLX = "key.doc.milvus.delete.dlx";
 
+    // ====================== 解析交给 Python 微服务（异构链路） ======================
+    /** 解析任务交换机：Java 生产，Python 消费 */
+    public static final String EXCHANGE_DOCUMENT_PARSE_PY = "exchange.doc.parse.py";
+    public static final String QUEUE_DOCUMENT_PARSE_PY = "queue.doc.parse.py";
+    public static final String ROUT_KEY_DOCUMENT_PARSE_PY = "key.doc.parse.py";
+
+    public static final String EXCHANGE_DOCUMENT_PARSE_PY_DLX = "exchange.doc.parse.py.dlx";
+    public static final String QUEUE_DOCUMENT_PARSE_PY_DLX = "queue.doc.parse.py.dlx";
+    public static final String ROUT_KEY_DOCUMENT_PARSE_PY_DLX = "key.doc.parse.py.dlx";
+
 
 
 

@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: mind-user-service
+  profiles:
+    active: dev

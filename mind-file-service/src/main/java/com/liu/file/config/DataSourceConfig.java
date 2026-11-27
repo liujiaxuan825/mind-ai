@@ -1,5 +1,6 @@
 package com.liu.file.config;
 
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -24,14 +25,18 @@ public class DataSourceConfig {
 
     @Bean(name = "sqlSessionFactory")
     @Primary
-    public SqlSessionFactory sqlSessionFactory(@Qualifier("dataSource") DataSource dataSource) throws Exception {
+    public SqlSessionFactory sqlSessionFactory(@Qualifier("dataSource") DataSource dataSource,
+                                               MybatisPlusInterceptor mybatisPlusInterceptor) throws Exception {
         MybatisSqlSessionFactoryBean bean = new MybatisSqlSessionFactoryBean();
         bean.setDataSource(dataSource);
-        
+        // 关键：这里是手写的 SqlSessionFactory，不会走 MyBatis-Plus 自动装配，
+        // 必须手动把分页插件挂上去，否则 page() 不带 LIMIT、total 恒为 0
+        bean.setPlugins(mybatisPlusInterceptor);
+
         // 设置XML映射文件位置
         PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
         bean.setMapperLocations(resolver.getResources("classpath:com.liu.file.mapper/*.xml"));
-        
+
         return bean.getObject();
     }
 }

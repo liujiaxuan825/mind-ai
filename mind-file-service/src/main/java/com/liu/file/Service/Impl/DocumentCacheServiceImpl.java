@@ -4,8 +4,8 @@ import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.github.benmanes.caffeine.cache.Cache;
+import com.liu.common.security.AuthContext;
 import com.liu.common.exception.BusinessException;
-import com.liu.common.untils.UserContext;
 import com.liu.file.Bloom.DocumentBloomFilterManager;
 import com.liu.file.Service.IDocumentCacheService;
 import com.liu.file.domain.Entity.Document;
@@ -13,7 +13,7 @@ import com.liu.file.domain.VO.DocumentVO;
 import com.liu.file.mapper.MindDocumentMapper;
 import com.liu.common.aop.CacheMonitor;
 import com.liu.common.common.constant.RedisConstant;
-import com.liu.common.config.redisConfig.StringRedisTemplateConfig;
+import com.liu.common.config.redis.StringRedisTemplateConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
@@ -40,7 +40,7 @@ public class DocumentCacheServiceImpl extends ServiceImpl<MindDocumentMapper, Do
     @Override
     @CacheMonitor(cacheName = "document")
     public Long countNum() {
-        Long userId = UserContext.getUserId();
+        Long userId = AuthContext.getUserId();
         String key = RedisConstant.DOCUMENT_COUNT_NUM + userId;
         Long num = redisCacheUtils.get(key, Long.class);
 
@@ -58,7 +58,7 @@ public class DocumentCacheServiceImpl extends ServiceImpl<MindDocumentMapper, Do
 
     @Override
     public void deleteCountNum() {
-        Long userId = UserContext.getUserId();
+        Long userId = AuthContext.getUserId();
         String key = RedisConstant.DOCUMENT_COUNT_NUM + userId;
         try {
             redisCacheUtils.delete(key);
@@ -70,7 +70,7 @@ public class DocumentCacheServiceImpl extends ServiceImpl<MindDocumentMapper, Do
     @Override
     @CacheMonitor(cacheName = "document")
     public DocumentVO getDocument(Long docId) {
-        Long userId = UserContext.getUserId();
+        Long userId = AuthContext.getUserId();
         String cacheKey = RedisConstant.DOCUMENT_CACHE_DISABLE + userId + "_" + docId;
         boolean exists = redisCacheUtils.exists(cacheKey);
         if (exists) {
@@ -80,7 +80,7 @@ public class DocumentCacheServiceImpl extends ServiceImpl<MindDocumentMapper, Do
             return null;
         }
         // 2. 再判断本地缓存是否存在
-        DocumentVO localVO = documentCache.getIfPresent(docId.toString());
+        DocumentVO localVO = documentCache.getIfPresent(userId + "_" + docId);
         if (localVO != null) {
             log.info("本地缓存命中文档，docId={}", docId);
             return localVO;
@@ -95,7 +95,7 @@ public class DocumentCacheServiceImpl extends ServiceImpl<MindDocumentMapper, Do
             DocumentVO documentVO = redisCacheUtils.get(key, DocumentVO.class);
             if (documentVO != null) {
                 log.info("redis命中文档，并写回本地缓存，docId={}", docId);
-                documentCache.put(docId.toString(), documentVO);
+                documentCache.put(userId + "_" + docId, documentVO);
                 return documentVO;
             }
 
@@ -108,7 +108,7 @@ public class DocumentCacheServiceImpl extends ServiceImpl<MindDocumentMapper, Do
                 vo = redisCacheUtils.get(key, DocumentVO.class);
                 if (vo != null) {
                     log.info("其他线程完成写回，redis命中文档，并写回本地缓存，docId={}", docId);
-                    documentCache.put(docId.toString(), vo);
+                    documentCache.put(userId + "_" + docId, vo);
                     return vo;
                 }
                 throw new BusinessException("系统繁忙，请稍后重试");
@@ -117,7 +117,7 @@ public class DocumentCacheServiceImpl extends ServiceImpl<MindDocumentMapper, Do
                 vo = redisCacheUtils.get(key, DocumentVO.class);
                 if (vo != null) {
                     log.info("双重检查命中Redis缓存，文档ID：{}", docId);
-                    documentCache.put(docId.toString(), vo);
+                    documentCache.put(userId + "_" + docId, vo);
                     return vo;
                 }
                 vo = getDocumentFromDb(docId);
@@ -125,7 +125,7 @@ public class DocumentCacheServiceImpl extends ServiceImpl<MindDocumentMapper, Do
                     redisCacheUtils.setEmptyValue(key, RedisConstant.CACHE_NULL_TTL);
                     return null;
                 }
-                documentCache.put(docId.toString(), vo);
+                documentCache.put(userId + "_" + docId, vo);
                 redisCacheUtils.setWithRandomExpire(key, vo, RedisConstant.DOCUMENT_ID_TTL);
                 return vo;
 
@@ -143,7 +143,7 @@ public class DocumentCacheServiceImpl extends ServiceImpl<MindDocumentMapper, Do
     }
 
     public DocumentVO getDocumentFromDb(Long docId) {
-        Long userId = UserContext.getUserId();
+        Long userId = AuthContext.getUserId();
         Document document = getOne(new LambdaQueryWrapper<Document>().eq(Document::getId, docId)
         .eq(Document::getCreatedByUserId,userId).eq(Document::getIsDeleted,0));
         if(document==null){

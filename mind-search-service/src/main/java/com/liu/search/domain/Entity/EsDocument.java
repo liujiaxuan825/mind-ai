@@ -21,7 +21,13 @@ public class EsDocument {
     private String id;
 
     /**
-     *文档标题
+     * 该切片在原文中的序号（从 0 开始），用于排查/排序
+     */
+    @Field(type = FieldType.Integer)
+    private Integer chunkIndex;
+
+    /**
+     * 文档标题
      */
     @Field(type = FieldType.Text, analyzer = "ik_pinyin_analyzer", searchAnalyzer = "ik_smart")
     private String title;

@@ -3,6 +3,7 @@ package com.liu.user.controller;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import com.liu.common.common.Result;
 import com.liu.user.common.RbacConstant;
+import com.liu.user.domain.dto.AssignMenuDTO;
 import com.liu.user.domain.dto.AssignPermissionDTO;
 import com.liu.user.domain.dto.AssignRoleDTO;
 import com.liu.user.domain.vo.PermissionVO;
@@ -38,6 +39,24 @@ public class RbacController {
         return mindRbacService.assignPermissions(dto);
     }
 
+    /**
+     * 给角色分配菜单（覆盖写入），分配后菜单过滤结果会在 Redis 中重建
+     */
+    @SaCheckRole(RbacConstant.ADMIN_ROLE_CODE)
+    @PostMapping("/assign-menus")
+    public Result<Void> assignMenus(@RequestBody AssignMenuDTO dto) {
+        return mindRbacService.assignMenus(dto);
+    }
+
+    /**
+     * 查询角色已授权的菜单 id
+     */
+    @SaCheckRole(RbacConstant.ADMIN_ROLE_CODE)
+    @GetMapping("/role/{roleId}/menus")
+    public Result<List<Long>> listMenuIdsByRoleId(@PathVariable Long roleId) {
+        return mindRbacService.listMenuIdsByRoleId(roleId);
+    }
+
     @SaCheckRole(RbacConstant.ADMIN_ROLE_CODE)
     @GetMapping("/user/{userId}/roles")
     public Result<List<RoleVO>> listRolesByUserId(@PathVariable Long userId) {
@@ -53,5 +72,13 @@ public class RbacController {
     @GetMapping("/me/permissions")
     public Result<List<PermissionVO>> listMyPermissions() {
         return mindRbacService.listMyPermissions();
+    }
+
+    /**
+     * 当前登录用户的角色列表：个人中心用，普通用户也应能读到，因此不加 ADMIN 校验
+     */
+    @GetMapping("/me/roles")
+    public Result<List<RoleVO>> listMyRoles() {
+        return mindRbacService.listMyRoles();
     }
 }

@@ -1,0 +1,35 @@
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: user-service
+          uri: lb://mind-user-service
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=1  # 去掉 /api，剩下 /user/**
+        - id: file-service
+          uri: lb://mind-file-service
+          predicates:
+            - Path=/api/file/**
+          filters:
+            - StripPrefix=1
+        - id: search-service
+          uri: lb://mind-search-service
+          predicates:
+            - Path=/api/search/**
+          filters:
+            - StripPrefix=1
+        - id: upload-service
+          uri: lb://mind-upload-service
+          predicates:
+            - Path=/api/upload/**
+          filters:
+            - StripPrefix=1
+
+# 全局跨域配置
+cors:
+  allowed-origins: "*"
+  allowed-methods: "*"
+  allowed-headers: "*"
+  allow-credentials: true

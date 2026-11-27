@@ -31,4 +31,10 @@ public class DocumentVO {
      */
     private String contentText;
 
+    /** 页数（Python 解析回填） */
+    private Integer pageCount;
+
+    /** 解析失败原因（status=FAILED 时展示） */
+    private String parseErrorMessage;
+
 }

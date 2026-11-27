@@ -1,0 +1,133 @@
+server:
+  port: 8082
+  address: 0.0.0.0
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: mind-file-service
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+        group: DEFAULT_GROUP
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: ${POSTGRES_URL:jdbc:postgresql://127.0.0.1:5432/mind_ai}
+    jdbc-url: ${POSTGRES_URL:jdbc:postgresql://127.0.0.1:5432/mind_ai}
+    username: ${POSTGRES_USER:mind_user}
+    password: ${POSTGRES_PASSWORD}
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      database: 0
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 1000ms
+  cache:
+    type: redis
+    redis:
+      key-prefix: mind
+      use-key-prefix: true
+  rabbitmq:
+    host: 127.0.0.1
+    port: 5672
+    username: guest
+    password: guest
+    virtual-host: /
+    connection-timeout: 5000
+    listener:
+      simple:
+        acknowledge-mode: auto
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1000
+          multiplier: 2
+          max-interval: 10000
+          stateless: true
+          requeue-rejected: false
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+  elasticsearch:
+    uris: http://127.0.0.1:19200
+
+mybatis-plus:
+  mapper-locations: classpath:com.liu.file.mapper/
+  configuration:
+    default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  type-enums-package: com.liu.file.domain.enumsPack
+
+aliyun:
+  oss:
+    endpoint: oss-cn-beijing.aliyuncs.com
+    access-key-id: ${ALIYUN_OSS_ACCESS_KEY_ID}
+    access-key-secret: ${ALIYUN_OSS_ACCESS_KEY_SECRET}
+    bucket-name: ${ALIYUN_OSS_BUCKET:mind-ai}
+    local-mode: false
+    local-dir: ${ALIYUN_OSS_LOCAL_DIR:./.file-storage}
+    url-prefix: ${ALIYUN_OSS_URL_PREFIX}
+
+thread:
+  pool:
+    bloom:
+      core-size: 5
+      max-size: 10
+      queue-size: 1000
+      keep-alive-seconds: 60
+      thread-name-prefix: bloom-
+      businessAwaitTerminationSeconds: 300
+
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  is-read-header: true
+  is-read-cookie: false
+  jwt-secret-key: ${JWT_SECRET}
+
+# 文档解析（异构链路）：Java 只投递任务，实际解析由 Python 微服务完成并通过 HTTP 回调
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+mind:
+  parse:
+    # python：走 RabbitMQ + Python 解析；tika：退回本地 Tika（应急/对比）
+    mode: python
+    # Python 调用内部接口（下载原文件、回调结果）时必须带的 X-Parse-Token 口令
+    callback-token: ${PARSE_CALLBACK_TOKEN}
+    # Java 对外暴露的内部接口地址前缀（含 context-path），Python 需能访问到
+    download-base-url: ${PARSE_DOWNLOAD_BASE_URL:http://127.0.0.1:8082/api}
+    # 回调地址，留空则自动为 download-base-url + /document/parse/callback
+    callback-url: ${PARSE_CALLBACK_URL:}
+    # 超过该时间仍未回调，看门狗标记为解析失败
+    # 解析任务超过 10 分钟仍未回调，直接标记失败（Python 侧也有同样的单任务超时）
+    task-timeout-seconds: 600
+    max-content-chars: 8000000
+
+

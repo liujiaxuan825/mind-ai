@@ -3,6 +3,7 @@ package com.liu.file.controller;
 import com.liu.file.Service.IMindDocumentService;
 import com.liu.file.domain.VO.DocumentVO;
 import com.liu.common.common.Result;
+import com.liu.common.security.RequirePermission;
 import com.liu.common.common.page.PageRequestDTO;
 import com.liu.common.common.page.PageResultVO;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
  *  前端控制器
  * </p>
  *
- * @author liujiaxuan
+ * @author mind-ai
  * @since 2025-11-19
  */
 @RequiredArgsConstructor
@@ -33,6 +34,7 @@ public class MindDocumentController {
      * @param file
      * @return
      */
+    @RequirePermission("document:upload")
     @PostMapping("/add/{klId}")
     public Result<String> addDocument(@PathVariable Long klId,
                                     @RequestPart("file") MultipartFile file) {
@@ -45,6 +47,7 @@ public class MindDocumentController {
      * @param kbId
      * @return
      */
+    @RequirePermission("document:view")
     @PostMapping("/list/{kbId}")
     public Result<PageResultVO<DocumentVO>> pageSelectDoc(@RequestBody PageRequestDTO page, @PathVariable Long kbId){
         return mindDocumentService.pageSelect(page,kbId);
@@ -65,12 +68,14 @@ public class MindDocumentController {
      * @param docId
      * @return
      */
+    @RequirePermission("document:delete")
     @DeleteMapping("/{docId}")
     public Result<Void> deleteDocument(@PathVariable Long docId) {
         mindDocumentService.deleteDocument(docId);
         return Result.success();
     }
 
+    @RequirePermission("document:view")
     @GetMapping("/count")
     public Result<Long> countDocumentNum(){
         return mindDocumentService.countDocumentNum();
@@ -81,6 +86,7 @@ public class MindDocumentController {
      * @param docId
      * @return
      */
+    @RequirePermission("document:reparse")
     @PostMapping("/reparse/{docId}")
     public Result<String> reParseDocument(@PathVariable Long docId){
         return mindDocumentService.reDocParse(docId);

@@ -15,6 +15,9 @@ public class SaTokenWebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new SaInterceptor())
         .addPathPatterns("/**")
-        .excludePathPatterns("/user/login", "/user/register");
+        .excludePathPatterns(
+                "/user/login",
+                "/user/register"
+        );
     }
 }

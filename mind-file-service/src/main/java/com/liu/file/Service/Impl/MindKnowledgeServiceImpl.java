@@ -4,9 +4,8 @@ import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.github.benmanes.caffeine.cache.Cache;
+import com.liu.common.security.AuthContext;
 import com.liu.common.untils.AliyunOssUtil;
-import com.liu.common.untils.UserContext;
-import com.liu.file.Service.IDocumentCacheService;
 import com.liu.file.Service.IKnowledgeCacheService;
 import com.liu.file.Service.IMindDocumentService;
 import com.liu.file.domain.DTO.KnowledgeDTO;
@@ -21,7 +20,7 @@ import com.liu.common.common.Result;
 import com.liu.common.common.constant.RedisConstant;
 import com.liu.common.common.page.PageRequestDTO;
 import com.liu.common.common.page.PageResultVO;
-import com.liu.common.config.redisConfig.StringRedisTemplateConfig;
+import com.liu.common.config.redis.StringRedisTemplateConfig;
 import com.liu.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +30,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -40,7 +40,7 @@ import java.util.Objects;
  *  知识库服务实现类
  * </p>
  *
- * @author liujiaxuan
+ * @author mind-ai
  * @since 2025-11-18
  */
 @Service
@@ -60,6 +60,7 @@ public class MindKnowledgeServiceImpl extends ServiceImpl<MindKnowledgeMapper, K
     @Lazy
     private final KnowledgeBloomFilterManager  knowledgeBloomFilterManager;
 
+    @Lazy
     @Autowired
     private MindKnowledgeServiceImpl knowledgeServiceProxy;
 
@@ -69,7 +70,7 @@ public class MindKnowledgeServiceImpl extends ServiceImpl<MindKnowledgeMapper, K
         if (knowledgeDTO == null) {
             throw new BusinessException("参数不能为空");
         }
-        Long userId = UserContext.getUserId();
+        Long userId = AuthContext.getUserId();
         if (userId == null) {
             throw new BusinessException("请先登录");
         }
@@ -112,7 +113,7 @@ public class MindKnowledgeServiceImpl extends ServiceImpl<MindKnowledgeMapper, K
         if (pageDTO == null) {
             throw new BusinessException("参数不能为空");
         }
-        Long userId = UserContext.getUserId();
+        Long userId = AuthContext.getUserId();
         if (userId == null) {
             throw new BusinessException("请先登录");
         }
@@ -123,6 +124,13 @@ public class MindKnowledgeServiceImpl extends ServiceImpl<MindKnowledgeMapper, K
         Page<Knowledge> page = this.page(pageDTO.toMpPage(), lqw);
         List<Long> ids = page.getRecords().stream().map(Knowledge::getId).toList();
         List<KnowledgeVO> knowledgeList = iKnowledgeCacheService.getKnowledgeList(ids);
+        // document_count 这一列历史数据没有维护（全是 0/null），列表页上的「x 个文档」直接用实时统计补齐
+        for (KnowledgeVO vo : knowledgeList) {
+            long docCount = mindDocumentService.count(new LambdaQueryWrapper<Document>()
+                    .eq(Document::getKnowledgeId, vo.getId())
+                    .eq(Document::getIsDeleted, 0));
+            vo.setDocumentCount((int) docCount);
+        }
         PageResultVO<KnowledgeVO> result = PageResultVO.success(knowledgeList, page.getTotal(), pageDTO);
         return Result.success(result);
     }
@@ -132,17 +140,25 @@ public class MindKnowledgeServiceImpl extends ServiceImpl<MindKnowledgeMapper, K
         if (kbId == null || kbId.isEmpty()) {
             throw new BusinessException("知识库列表不能为空");
         }
+        Long userId = AuthContext.getUserId();
+        if (userId == null) {
+            throw new BusinessException("请先登录");
+        }
         LambdaQueryWrapper<Knowledge> knowLqw = new LambdaQueryWrapper<>();
-        knowLqw.in(Knowledge::getId, kbId).select(Knowledge::getId).select(Knowledge::getCoverUrl);
+        // 只允许操作自己的知识库，避免按 id 越权删除他人数据。
+        // 这里查完整实体，避免只 select 少量字段时 MyBatis 映射出空对象。
+        knowLqw.in(Knowledge::getId, kbId)
+                .eq(Knowledge::getUserId, userId);
         List<Knowledge> list = this.list(knowLqw);
         if(list.isEmpty()){
             throw new BusinessException("知识库不存在！");
         }
         List<Long> realDeleteIds = list.stream()
+                .filter(Objects::nonNull)
                 .map(Knowledge::getId)
                 .filter(Objects::nonNull)
                 .toList();
-        knowledgeServiceProxy.isContainsDocumentAndDelete(realDeleteIds);
+        knowledgeServiceProxy.deleteKnowledgeAndDocuments(realDeleteIds);
         knowledgeServiceProxy.deleteCacheKnoAndDoc(realDeleteIds, list);
     }
 
@@ -174,17 +190,26 @@ public class MindKnowledgeServiceImpl extends ServiceImpl<MindKnowledgeMapper, K
         }
     }
 
-    public void isContainsDocumentAndDelete(List<Long> kbId){
+    /**
+     * 删除知识库时级联删除其中的有效文档。
+     *
+     * <p>空知识库直接删除；有文档时沿用单文档删除链路，确保 DB 软删除、
+     * Redis/Caffeine 缓存失效以及 ES/Milvus/OSS 清理消息都不会漏掉。</p>
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteKnowledgeAndDocuments(List<Long> kbId){
         if(kbId == null || kbId.isEmpty()){
             throw new BusinessException("知识库列表不能为空");
         }
-        LambdaQueryWrapper<Document>  lqw = new LambdaQueryWrapper<>();
-        lqw.in(Document::getKnowledgeId, kbId);
-        long count = mindDocumentService.count(lqw);
-        if(count > 0){
-            throw new BusinessException("知识库下有文档，不能删除！");
+        LambdaQueryWrapper<Document> lqw = new LambdaQueryWrapper<>();
+        // 只处理未删除的文档；已软删除的历史文档不参与级联，避免误判非空。
+        lqw.in(Document::getKnowledgeId, kbId)
+                .eq(Document::getIsDeleted, 0);
+        List<Document> documents = mindDocumentService.list(lqw);
+        for (Document document : documents) {
+            // 单文档删除内部会做权限、缓存和 ES/Milvus/OSS 消息处理。
+            mindDocumentService.deleteDocument(document.getId());
         }
-        //删除知识库
         removeByIds(kbId);
     }
 
@@ -193,15 +218,30 @@ public class MindKnowledgeServiceImpl extends ServiceImpl<MindKnowledgeMapper, K
         if(knowledgeDTO == null){
             throw new BusinessException("参数不能为空");
         }
-        Long userId = UserContext.getUserId();
+        if(knowledgeDTO.getId() == null){
+            throw new BusinessException("知识库ID不能为空");
+        }
+        if(knowledgeDTO.getName() == null || knowledgeDTO.getName().isBlank()){
+            throw new BusinessException("知识库名称不能为空");
+        }
+        Long userId = AuthContext.getUserId();
         if (userId == null) {
             throw new BusinessException("请先登录");
         }
-        Knowledge knowledge = BeanUtil.copyProperties(knowledgeDTO, Knowledge.class);
-        boolean success = updateById(knowledge);
-        if(success){
-            iKnowledgeCacheService.updateKnowledge(knowledge);
+        Knowledge existing = knowledgeDTO.getId() == null ? null : getById(knowledgeDTO.getId());
+        if (existing == null) {
+            throw new BusinessException("知识库不存在");
         }
+        if (!userId.equals(existing.getUserId())) {
+            throw new BusinessException("无权修改他人的知识库");
+        }
+        Knowledge knowledge = BeanUtil.copyProperties(knowledgeDTO, Knowledge.class);
+        knowledge.setUserId(userId);
+        boolean success = updateById(knowledge);
+        if(!success){
+            throw new BusinessException("知识库更新失败，请稍后重试");
+        }
+        iKnowledgeCacheService.updateKnowledge(knowledge);
     }
 
     @Override

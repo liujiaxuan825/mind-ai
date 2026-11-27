@@ -1,6 +1,6 @@
 package com.liu.upload.service.Impl;
 
-import com.liu.common.config.redisConfig.StringRedisTemplateConfig;
+import com.liu.common.config.redis.StringRedisTemplateConfig;
 import com.liu.upload.service.IUploadStatusService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

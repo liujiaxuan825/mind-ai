@@ -1,0 +1,86 @@
+server:
+  port: 8080
+
+spring:
+  main:
+    web-application-type: reactive
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      database: 0
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+        group: DEFAULT_GROUP
+      config:
+        server-addr: 127.0.0.1:8848
+        import-check:
+          enabled: false
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: false
+          routes:
+            - id: mind-upload-service
+              uri: lb://mind-upload-service
+              predicates:
+                - Path=/api/upload/**
+              filters:
+                - StripPrefix=0
+
+            - id: mind-file-service
+              uri: lb://mind-file-service
+              predicates:
+                - Path=/api/knowledge/**,/api/document/**
+              filters:
+                - StripPrefix=0
+
+            - id: mind-user-service
+              uri: lb://mind-user-service
+              predicates:
+                - Path=/api/user/**,/api/menu/**
+              filters:
+                - StripPrefix=0
+
+            - id: mind-search-service
+              uri: lb://mind-search-service
+              predicates:
+                - Path=/api/search/**
+              filters:
+                - StripPrefix=0
+
+            - id: mind-ai-service
+              uri: http://127.0.0.1:8091
+              predicates:
+                - Path=/api/ai/**
+              filters:
+                - StripPrefix=0
+
+sa-token:
+  token-name: Authorization
+  timeout: 2592000
+  active-timeout: -1
+  is-concurrent: true
+  is-share: false
+  token-style: uuid
+  is-read-cookie: false
+  is-read-header: true
+  token-prefix: Bearer
+  jwt-secret-key: ${JWT_SECRET}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,gateway
+  endpoint:
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}

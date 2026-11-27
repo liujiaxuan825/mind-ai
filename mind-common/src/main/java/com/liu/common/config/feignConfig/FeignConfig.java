@@ -22,13 +22,24 @@ public class FeignConfig {
                 // 2. 拿到当前的 Http 请求
                 HttpServletRequest request = attributes.getRequest();
 
-                // 3. 从请求头里拿出网关传过来的 用户信息
+                // 3. 从请求头里拿出网关传过来的 用户信息（含原始 token，下游可继续校验/审计）
                 String userId = request.getHeader("userId");
                 String username = request.getHeader("username");
+                String token = request.getHeader("token");
+                if (token == null) {
+                    String authorization = request.getHeader("Authorization");
+                    if (authorization != null && authorization.startsWith("Bearer ")) {
+                        token = authorization.substring(7);
+                    }
+                }
 
                 // 4. 把用户信息塞进 Feign 要发出去的请求里
                 if (userId != null) template.header("userId", userId);
                 if (username != null) template.header("username", username);
+                if (token != null) {
+                    template.header("token", token);
+                    template.header("satoken", token);
+                }
             }
         };
     }

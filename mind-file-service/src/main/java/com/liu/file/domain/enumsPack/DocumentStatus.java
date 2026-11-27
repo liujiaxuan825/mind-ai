@@ -1,6 +1,8 @@
 package com.liu.file.domain.enumsPack;
 
 import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.Getter;
 
 /**
@@ -29,8 +31,30 @@ public enum DocumentStatus {
         this.detail = detail;
     }
 
+    /**
+     * 序列化口径统一成 code（"0"~"4"）：
+     * 前端枚举、数据库、状态机都用这一套，之前输出 enum name（"COMPLETED"）导致前端映射不上显示「未知状态」。
+     */
+    @JsonValue
     public String getCode() {
         return code;
+    }
+
+    /**
+     * 兼容反序列化：既能传 code（"3"），也能传枚举名（"COMPLETED"），避免老请求体/脚本失效。
+     */
+    @JsonCreator
+    public static DocumentStatus fromJson(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String trimmed = value.trim();
+        for (DocumentStatus status : values()) {
+            if (status.code.equals(trimmed) || status.name().equalsIgnoreCase(trimmed)) {
+                return status;
+            }
+        }
+        return null;
     }
 
     public String getDescription() {

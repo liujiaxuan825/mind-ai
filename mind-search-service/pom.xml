@@ -24,10 +24,15 @@
             <artifactId>mind-common</artifactId>
             <version>1.0.0-SNAPSHOT</version>
         </dependency>
+        <!-- 检索服务只通过 Feign 调 file-service 的知识库接口，不需要把整个 file-service 打成依赖 -->
         <dependency>
-            <groupId>com.yourname</groupId>
-            <artifactId>mind-file-service</artifactId>
-            <version>1.0.0-SNAPSHOT</version>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
+        <!-- Feign 走服务名（lib://）必须带负载均衡器，之前是靠 file-service 的传递依赖，去掉后要显式声明 -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-loadbalancer</artifactId>
         </dependency>
         <!-- Spring Boot Starter Web (包含Spring Boot自动配置) -->
         <dependency>

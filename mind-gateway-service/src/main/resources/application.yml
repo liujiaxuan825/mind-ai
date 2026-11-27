@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: mind-gateway-service
+  profiles:
+    active: dev
+server:
+  port: 8080

@@ -8,7 +8,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  *  Mapper 接口
  * </p>
  *
- * @author liujiaxuan
+ * @author mind-ai
  * @since 2025-11-18
  */
 public interface MindKnowledgeMapper extends BaseMapper<Knowledge> {
